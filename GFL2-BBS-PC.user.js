@@ -9,12 +9,13 @@
 // @grant       GM_setValue
 // @grant       GM_getValue
 // @grant       GM_notification
-// @version     0.3.0.0
+// @version     0.3.0.1
 // @author      Mirco
 // @description 各种各样的页面调整
 // ==/UserScript==
 
 /*--------CSS调整--------*/
+
 function adjust_layout() {
 	if (mod_setting.layout.wide == true) {
 	GM_addStyle(`
@@ -46,7 +47,6 @@ function adjust_layout() {
 
 ::-webkit-scrollbar-track{
   background-color:transparent;
-  border-radius:10px;
 }
 
 /*--------公用样式--------*/
@@ -54,6 +54,7 @@ function adjust_layout() {
 html.home-document-scroll .home_main.home-document-page .content.document-scroll-view {
     --document-content-width: ${mod_setting.layout.wide_percent}%;
 }
+.page{width:99.5% !important;}
 
 /*--------主页--------*/
 
@@ -130,6 +131,18 @@ html.home-document-scroll .home_main.home-document-page .content.document-scroll
 	padding:10px !important;
 }
 
+.van-popup:has(.reply_con){
+	width:70%;
+	height:70% !important;
+}
+
+.reply_con{
+	width:unset !important;
+	height:95%;
+}
+
+#div2{height:80% !important;}
+
 .emoji_box{width:unset !important}
 
 .emoji_types{width:unset !important}
@@ -188,19 +201,21 @@ html,body,.content_l,.card_t .van-button,.card_con_reply,.reply_con_child,.reply
 }
 
 /*----前景色----*/
-.li_c,.index_news,.conditions1,.content_r .btns,.content_r .theme,.van-list .card_item,.post_box,.content_m12_inner .card_item,.content_m12_inner .comment_head,.van-list__finished-text,.reply_con1,.hot_words,.message_pro,.list_wrap ul li,.list_1,.index_con:has(.strage_item),.van-dialog,.van-dialog button,.van-search,.searc_box,.sort_type_box{
+.li_c,.index_news,.conditions1,.content_r .btns,.content_r .theme,.van-list .card_item,.post_box,.content_m12_inner .card_item,.content_m12_inner .comment_head,.van-list__finished-text,.reply_con1,.hot_words,.message_pro,.list_wrap ul li,.list_1,.index_con:has(.strage_item),.van-dialog,.van-dialog button,.van-search,.searc_box,.sort_type_box,#div2>div{
   background-color:${mod_setting.layout.fore_color} !important;
   background:${mod_setting.layout.fore_color} !important;
 }
 
 /*----主要文字----*/
-.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input{color:${mod_setting.layout.text_color} !important}
+.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input,.all-replies-header{color:${mod_setting.layout.text_color} !important}
 		
 /*----解除背景----*/
 .home_main .head:after,.content:has(.head1),.commen_m_box .card_item{background:unset !important;background-color:unset !important;}
 
 /*----杂项----*/
 ::-webkit-scrollbar-thumb{background-color:${mod_setting.layout.text_color};}
+
+::-webkit-scrollbar-track{background-color:${mod_setting.layout.bg_color};}
 
 .post_box{box-shadow:unset !important;-webkit-box-shadow:unset !important;}
 
@@ -241,9 +256,7 @@ body,.content_l,.content_r,.content_m{background-color:unset !important}
   background-image:unset !important;
 }
 
-body{
-  background:unset !important;
-}
+body{background:unset !important;}
 
 .main,.van-button,.post_box{opacity:${mod_setting.bg.opacity / 100}}
 
@@ -254,6 +267,7 @@ body{
 					filter:drop-shadow(0 0 5px ${mod_setting.layout.text_color});
 					text-shadow:0 0 10px ${mod_setting.layout.text_color};
 				}
+				
 			`);
         } else {
             GM_addStyle(`
@@ -1142,16 +1156,16 @@ GM_addStyle(`
 #mod_setting_panel #mod_set_imgsize:empty{display:none;}
 
 /*----滚动条（面板内）----*/
-#mod_setting_panel>.mod_set_body::-webkit-scrollbar{width:9px;}
+/* #mod_setting_panel>.mod_set_body::-webkit-scrollbar{width:9px;}
 
 #mod_setting_panel>.mod_set_body::-webkit-scrollbar-thumb{
   border:2px solid transparent;
   border-radius:8px;
   background:rgba(190,190,198,.60);
   background-clip:padding-box;
-}
+} 
 
-#mod_setting_panel>.mod_set_body::-webkit-scrollbar-thumb:hover{background:rgba(225,225,232,.85);background-clip:padding-box;}
+#mod_setting_panel>.mod_set_body::-webkit-scrollbar-thumb:hover{background:rgba(225,225,232,.85);background-clip:padding-box;} */
 
 `);
 
