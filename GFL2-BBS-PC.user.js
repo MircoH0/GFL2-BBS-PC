@@ -9,7 +9,7 @@
 // @grant       GM_setValue
 // @grant       GM_getValue
 // @grant       GM_notification
-// @version     0.3.0.1
+// @version     0.3.0.2
 // @author      Mirco
 // @description 各种各样的页面调整
 // ==/UserScript==
@@ -194,7 +194,7 @@ function custom_color() {
         GM_addStyle(`
 		
 /*----背景色----*/
-html,body,.content_l,.card_t .van-button,.card_con_reply,.reply_con_child,.reply_con_child,#div3>div,.van-popup,.emoji_types,.van-action-sheet__cancel,.fire_items div,.list_wrap button,.time-badge,.c_box,.mine_bl,.mine_br,.the_box button,.van-search__content{
+html,body,.content_l,.card_t .van-button,.card_con_reply,.reply_con_child,.reply_con_child,#div3>div,.van-popup,.emoji_types,.van-action-sheet__cancel,.fire_items div,.list_wrap button,.time-badge,.c_box,.mine_bl,.mine_br,.the_box button,.van-search__content,.card_m1 .tp{
   background:${mod_setting.layout.bg_color} !important;
   background-color:${mod_setting.layout.bg_color} !important;
   color:${mod_setting.layout.text_color} !important;
@@ -207,7 +207,7 @@ html,body,.content_l,.card_t .van-button,.card_con_reply,.reply_con_child,.reply
 }
 
 /*----主要文字----*/
-.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input,.all-replies-header{color:${mod_setting.layout.text_color} !important}
+.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input,.all-replies-header,.tp_t{color:${mod_setting.layout.text_color} !important}
 		
 /*----解除背景----*/
 .home_main .head:after,.content:has(.head1),.commen_m_box .card_item{background:unset !important;background-color:unset !important;}
