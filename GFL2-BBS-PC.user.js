@@ -9,7 +9,7 @@
 // @grant       GM_setValue
 // @grant       GM_getValue
 // @grant       GM_notification
-// @version     0.3.0.2
+// @version     0.3.0.3
 // @author      Mirco
 // @description 各种各样的页面调整
 // ==/UserScript==
@@ -201,13 +201,13 @@ html,body,.content_l,.card_t .van-button,.card_con_reply,.reply_con_child,.reply
 }
 
 /*----前景色----*/
-.li_c,.index_news,.conditions1,.content_r .btns,.content_r .theme,.van-list .card_item,.post_box,.content_m12_inner .card_item,.content_m12_inner .comment_head,.van-list__finished-text,.reply_con1,.hot_words,.message_pro,.list_wrap ul li,.list_1,.index_con:has(.strage_item),.van-dialog,.van-dialog button,.van-search,.searc_box,.sort_type_box,#div2>div{
+.li_c,.index_news,.conditions1,.content_r .btns,.content_r .theme,.van-list .card_item,.post_box,.content_m12_inner .card_item,.content_m12_inner .comment_head,.van-list__finished-text,.reply_con1,.hot_words,.message_pro,.list_wrap ul li,.list_1,.index_con:has(.strage_item),.van-dialog,.van-dialog button,.van-search,.searc_box,.sort_type_box,#div2>div,.com_item>div{
   background-color:${mod_setting.layout.fore_color} !important;
   background:${mod_setting.layout.fore_color} !important;
 }
 
 /*----主要文字----*/
-.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input,.all-replies-header,.tp_t{color:${mod_setting.layout.text_color} !important}
+.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input,.all-replies-header,.tp_t,.content_l li p{color:${mod_setting.layout.text_color} !important}
 		
 /*----解除背景----*/
 .home_main .head:after,.content:has(.head1),.commen_m_box .card_item{background:unset !important;background-color:unset !important;}
@@ -259,6 +259,8 @@ body,.content_l,.content_r,.content_m{background-color:unset !important}
 body{background:unset !important;}
 
 .main,.van-button,.post_box{opacity:${mod_setting.bg.opacity / 100}}
+
+.home_main .head:after{background:unset !important;background-color:unset !important;}
 
 `);
         if (mod_setting.layout.change_color == true) {
@@ -579,7 +581,7 @@ const setting_page = `
 <div class="mod_set_footer">
 	<div class="mod_set_meta">
 		<span>脚本加载器: ${GM_info.scriptHandler} ${GM_info.version}</span>
-		<span><a href="../m" target="_blank">旧版页面>></a>&nbsp;<a href="../threadInfo?id=25991" target="_blank">问题反馈>></a></span>
+		<span><!--<a href="../m" target="_blank">旧版页面>></a>&nbsp;--><a href="../threadInfo?id=25991" target="_blank">问题反馈贴</a></span>
 		<span>Ver.${GM_info.script.version} - Code by <a href="../user?id=25395" target="_blank">Mirco</a></span>
 	</div>
 	<button class="mod_set_btn is_primary" id="mod_set_p_ok" type="button">保存设置并刷新页面</button>
@@ -629,7 +631,7 @@ GM_addStyle(`
   border:1px solid rgba(255,255,255,.28) !important;
   border-radius:8px !important;
   background:
-    linear-gradient(180deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.04) 40%, rgba(0,0,0,.09) 70%, rgba(255,255,255,.05) 100%) !important;
+    linear-gradient(180deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,.04) 40%, rgba(0,0,0,.09) 70%, rgba(255,255,255,.05) 100%) !important;
   background-color:rgba(var(--aero-tint),.18) !important;
   -webkit-backdrop-filter:blur(11px) saturate(105%);
   backdrop-filter:blur(11px) saturate(105%);
