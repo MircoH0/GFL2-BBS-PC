@@ -76,6 +76,5 @@ jobs:
               filename=$(basename "$file")
               echo "Purging CDN cache for $filename"
               curl --fail --silent --show-error --retry 3 --retry-all-errors \
-                --request POST \
                 "https://purge.jsdelivr.net/gh/${{ github.repository }}@master/dist/${filename}"
             done
