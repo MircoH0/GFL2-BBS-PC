@@ -11,9 +11,11 @@
 // @grant       GM_setValue
 // @grant       GM_getValue
 // @grant       GM_notification
-// @version     0.3.0.3
+// @grant       unsafeWindow
+// @version     0.3.1.0
 // @author      Mirco
 // @description 各种各样的页面调整
+// @run-at      document-start
 // ==/UserScript==
 
 /*--------CSS调整--------*/
@@ -54,8 +56,9 @@ function adjust_layout() {
 /*--------公用样式--------*/
 
 html.home-document-scroll .home_main.home-document-page .content.document-scroll-view {
-    --document-content-width: ${mod_setting.layout.wide_percent}%;
+    --document-content-width: ${mod_setting.layout.wide_percent}% !important;
 }
+
 .page{width:99.5% !important;}
 
 /*--------主页--------*/
@@ -145,9 +148,18 @@ html.home-document-scroll .home_main.home-document-page .content.document-scroll
 
 #div2{height:80% !important;}
 
-.emoji_box{width:unset !important}
+.emoji_box{
+	width:unset !important;
+	grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+	grid-auto-rows: 130px !important;
+}
 
-.emoji_types{width:unset !important}
+.emoji_types{width:unset !important;}
+
+.emoji_item img{
+	width:100px !important;
+	height:100px !important;
+}
 
 /*--------发帖、编辑页--------*/
 
@@ -284,8 +296,10 @@ body{background:unset !important;}
         }
         if (mod_setting.bg.bg_mode == "brightness") {
             GM_addStyle(`body::before{backdrop-filter:brightness(0.35);z-index:-2;position:fixed;inset:0;content:"";}`);
-        } else {
+        } else if (mod_setting.bg.bg_mode == "blur"){
             GM_addStyle(`body::before{backdrop-filter:blur(4px);z-index:-2;position:fixed;inset:0;content:"";}`);
+		} else {
+			GM_addStyle(`body::before{backdrop-filter:blur(4px) brightness(0.35);z-index:-2;position:fixed;inset:0;content:"";}`);
         }
     }
 }
@@ -383,15 +397,15 @@ function set_post_page_title() {
 //----------信息页游戏角色查询入口----------
 
 function add_game_profile() {
-    /* if (document.querySelector(".mine_box_r") != null) {
+    if (document.querySelector(".mine_box_r") != null) {
         if (document.querySelector("#mod_game_profile") == null) {
             let ent = document.createElement("a");
             ent.id = "mod_game_profile";
             ent.innerText = "游戏角色查询";
             if (document.location.pathname.startsWith('/own')) {
-                ent.href = "../m/userData";
+                ent.href = `${document.location.origin}/m/userData`;
             } else {
-                ent.href = `../m/otherData${document.location.search}`;
+                ent.href = `${document.location.origin}/m/otherData${document.location.search}`;
             }
             ent.target = "_blank";
             document.querySelector(".mine_box_r").appendChild(ent);
@@ -401,10 +415,14 @@ function add_game_profile() {
 				display:block;
 				text-align:center;
 				color:#fff;
+				text-decoration:none;
+				line-height:24px;
+				cursor:pointer;
 			}
+			#mod_game_profile:hover{text-decoration:underline;}
 			`);
         }
-    } */
+    }
 }
 
 /*----------脚本设置面板----------*/
@@ -552,15 +570,15 @@ const setting_page = `
 		</fieldset>
 	</div>
 	<div class="mod_set_col">
-		<!--<fieldset name="userpage">
+		<fieldset name="userpage">
 			<legend>账号信息页</legend>
 			<label class="mod_set_row"><input type="checkbox" name="add_game_profile"><span class="mod_set_lbl">添加游戏角色查询入口</span></label>
-		</fieldset>-->
+		</fieldset>
 		<fieldset name="bg">
 			<legend>背景图片</legend>
 			<label class="mod_set_row"><input type="checkbox" name="change"><span class="mod_set_lbl">启用背景图片</span></label>
 			<label class="mod_set_row">
-				<span class="mod_set_lbl">不透明度</span>
+				<span class="mod_set_lbl">非背景内容不透明度</span>
 				<input class="mod_set_range" type="range" name="opacity" min="50" max="100" step="1">
 				<span class="mod_set_val" id="mod_set_o_value"></span>
 			</label>
@@ -568,6 +586,7 @@ const setting_page = `
 				<span class="mod_set_lbl">图片处理</span>
 				<label class="mod_set_opt"><input type="radio" name="bg_mode" value="blur"><span>模糊</span></label>
 				<label class="mod_set_opt"><input type="radio" name="bg_mode" value="brightness"><span>降低亮度</span></label>
+				<label class="mod_set_opt"><input type="radio" name="bg_mode" value="both"><span>模糊+降低亮度</span></label>
 			</div>
 			<label class="mod_set_row"><span class="mod_set_lbl">图片地址</span><input class="mod_set_text" type="search" name="url"></label>
 			<p class="mod_set_note">地址需允许外链，或者是社区内的图片</p>
@@ -583,7 +602,7 @@ const setting_page = `
 <div class="mod_set_footer">
 	<div class="mod_set_meta">
 		<span>脚本加载器: ${GM_info.scriptHandler} ${GM_info.version}</span>
-		<span><!--<a href="../m" target="_blank">旧版页面>></a>&nbsp;--><a href="../threadInfo?id=25991" target="_blank">问题反馈贴</a></span>
+		<span><!--<a href="../m" target="_blank">手机版页面>></a>&nbsp;--><a href="../threadInfo?id=25991" target="_blank">问题反馈贴</a></span>
 		<span>Ver.${GM_info.script.version} - Code by <a href="../user?id=25395" target="_blank">Mirco</a></span>
 	</div>
 	<button class="mod_set_btn is_primary" id="mod_set_p_ok" type="button">保存设置并刷新页面</button>
@@ -1329,16 +1348,20 @@ function save_setting() {
 }
 
 function load_setting() {
-    mod_setting = GM_getValue("settings", mod_setting_default);
+    let stored = GM_getValue("settings", null);
+    if (!stored || typeof stored !== "object") {
+        stored = {};
+    }
+    // 逐层拷贝默认值后再用已存值覆盖，既不会改到 mod_setting_default，也不会漏掉 false / 0 / ""
+    mod_setting = {};
     for (let attr_set in mod_setting_default) {
-        if (!mod_setting[attr_set]) {
-            mod_setting[attr_set] = mod_setting_default[attr_set];
-            continue;
+        let src = stored[attr_set];
+        if (!src || typeof src !== "object") {
+            src = {};
         }
+        let dst = mod_setting[attr_set] = {};
         for (let attr in mod_setting_default[attr_set]) {
-            if (!mod_setting[attr_set][attr]) {
-                mod_setting[attr_set][attr] = mod_setting_default[attr_set][attr];
-            }
+            dst[attr] = src[attr] === undefined ? mod_setting_default[attr_set][attr] : src[attr];
         }
     }
 }
@@ -1347,13 +1370,62 @@ function q(sel,root=false){
 	return (root || document).querySelector(sel);
 }
 
+/*----------移动版页面防跳回 PC 版----------*/
+
+const mod_m_guard_pages = ["/userData", "/otherData"];
+
+function is_mobile_guard_page(loc = location) {
+    if (!/^\/m(?:\/|$)/.test(loc.pathname)) return false;
+    let m_path = loc.pathname.replace(/^\/m(?=\/|$)/, "").replace(/\/+$/, "");
+    return mod_m_guard_pages.includes(m_path);
+}
+
+function mobile_page_guard() {
+    if (!is_mobile_guard_page()) return;
+    let win = (typeof unsafeWindow !== "undefined" && unsafeWindow) || window;
+    let nav = win.navigation;
+    if (!nav || typeof nav.addEventListener != "function") return;
+    mobile_nav_intercept(nav);
+}
+
+function mobile_nav_intercept(nav) {
+    nav.addEventListener("navigate", function (e) {
+        if (!is_mobile_guard_page()) return;
+        if (e.destination.sameDocument) return;
+        if (e.userInitiated) return;
+        try {
+            let d = new URL(e.destination.url);
+            if (d.origin === location.origin && d.pathname === "/") {
+                e.preventDefault();
+            }
+        } catch (_) {}
+    });
+}
+
+/*----------启动----------*/
+
 (function () {
 	'use strict';
-	load_setting();
-	adjust_layout();
-	custom_color();
-	set_bg_img();
-	waitForObjs();
+	mobile_page_guard();
+	function mod_apply_styles() {
+		load_setting();
+		adjust_layout();
+		custom_color();
+		set_bg_img();
+	}
+	function mod_watch_dom() {
+		waitForObjs();
+	}
+	if (document.documentElement) {
+		mod_apply_styles();
+	} else {
+		document.addEventListener("readystatechange", mod_apply_styles, { once: true });
+	}
+	if (document.body) {
+		mod_watch_dom();
+	} else {
+		document.addEventListener("DOMContentLoaded", mod_watch_dom, { once: true });
+	}
 })();
 
 var setting_icon = `data:image/svg+xml;base64,PHN2ZyBkYXRhLXYtYzFhZmFhNDU9IiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB3aWR0aD0iMjUiIGhlaWdodD0iMjUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgY2xhc3M9InN2ZyI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWVlIiBzdHJva2Utd2lkdGg9IjEuNSI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMyIvPjxwYXRoIGQ9Ik0xMy43NjUgMi4xNTJDMTMuMzk4IDIgMTIuOTMyIDIgMTIgMmMtLjkzMiAwLTEuMzk4IDAtMS43NjUuMTUyYTIgMiAwIDAgMC0xLjA4MyAxLjA4M2MtLjA5Mi4yMjMtLjEyOS40ODQtLjE0My44NjNhMS42MTcgMS42MTcgMCAwIDEtLjc5IDEuMzUzYTEuNjE3IDEuNjE3IDAgMCAxLTEuNTY3LjAwOGMtLjMzNi0uMTc4LS41NzktLjI3Ni0uODItLjMwOGEyIDIgMCAwIDAtMS40NzguMzk2QzQuMDQgNS43OSAzLjgwNiA2LjE5MyAzLjM0IDdjLS40NjYuODA3LS43IDEuMjEtLjc1MSAxLjYwNWEyIDIgMCAwIDAgLjM5NiAxLjQ3OWMuMTQ4LjE5Mi4zNTUuMzUzLjY3Ni41NTVjLjQ3My4yOTcuNzc3LjgwMy43NzcgMS4zNjFjMCAuNTU4LS4zMDQgMS4wNjQtLjc3NyAxLjM2Yy0uMzIxLjIwMy0uNTI5LjM2NC0uNjc2LjU1NmEyIDIgMCAwIDAtLjM5NiAxLjQ3OWMuMDUyLjM5NC4yODUuNzk4Ljc1IDEuNjA1Yy40NjcuODA3LjcgMS4yMSAxLjAxNSAxLjQ1M2EyIDIgMCAwIDAgMS40NzkuMzk2Yy4yNC0uMDMyLjQ4My0uMTMuODE5LS4zMDhhMS42MTcgMS42MTcgMCAwIDEgMS41NjcuMDA4Yy40ODMuMjguNzcuNzk1Ljc5IDEuMzUzYy4wMTQuMzguMDUuNjQuMTQzLjg2M2EyIDIgMCAwIDAgMS4wODMgMS4wODNDMTAuNjAyIDIyIDExLjA2OCAyMiAxMiAyMmMuOTMyIDAgMS4zOTggMCAxLjc2NS0uMTUyYTIgMiAwIDAgMCAxLjA4My0xLjA4M2MuMDkyLS4yMjMuMTI5LS40ODMuMTQzLS44NjNjLjAyLS41NTguMzA3LTEuMDc0Ljc5LTEuMzUzYTEuNjE3IDEuNjE3IDAgMCAxIDEuNTY3LS4wMDhjLjMzNi4xNzguNTc5LjI3Ni44MTkuMzA4YTIgMiAwIDAgMCAxLjQ3OS0uMzk2Yy4zMTUtLjI0Mi41NDgtLjY0NiAxLjAxNC0xLjQ1M2MuNDY2LS44MDcuNy0xLjIxLjc1MS0xLjYwNWEyIDIgMCAwIDAtLjM5Ni0xLjQ3OWMtLjE0OC0uMTkyLS4zNTUtLjM1My0uNjc2LS41NTVBMS42MTcgMS42MTcgMCAwIDEgMTkuNTYyIDEyYzAtLjU1OC4zMDQtMS4wNjQuNzc3LTEuMzZjLjMyMS0uMjAzLjUyOS0uMzY0LjY3Ni0uNTU2YTIgMiAwIDAgMCAuMzk2LTEuNDc5Yy0uMDUyLS4zOTQtLjI4NS0uNzk4LS43NS0xLjYwNWMtLjQ2Ny0uODA3LS43LTEuMjEtMS4wMTUtMS40NTNhMiAyIDAgMCAwLTEuNDc5LS4zOTZjLS4yNC4wMzItLjQ4My4xMy0uODIuMzA4YTEuNjE3IDEuNjE3IDAgMCAxLTEuNTY2LS4wMDhhMS42MTcgMS42MTcgMCAwIDEtLjc5LTEuMzUzYy0uMDE0LS4zOC0uMDUtLjY0LS4xNDMtLjg2M2EyIDIgMCAwIDAtMS4wODMtMS4wODNaIi8+PC9nPjwvc3ZnPg==`;
