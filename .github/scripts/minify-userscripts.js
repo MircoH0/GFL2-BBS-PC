@@ -5,16 +5,12 @@ const acorn = require('acorn');
 const { minify } = require('terser');
 const CleanCSS = require('clean-css');
 
-// keepSpecialComments: 0 确保连 /*! ... */ 重要注释也一起清掉
+// level: 1 安全优化（去注释、压空白、简写颜色/单位等）
+// 不用 level: 2，避免合并/重组选择器时产生 undefined 残留
 const cleanCSS = new CleanCSS({
-  level: 2,
+  level: 1,
+  rebase: false,
   keepSpecialComments: 0,
-  format: {
-    breaks: false,
-    indentBy: 0,
-    indentWith: 'none',
-    semicolonAfterLastProperty: false,
-  },
 });
 
 function escapeRegExp(s) {
@@ -22,7 +18,6 @@ function escapeRegExp(s) {
 }
 
 function escapeForTemplateLiteral(str) {
-  // 放回 JS 模板字符串内部时必须转义 \、`、${
   return str
     .replace(/\\/g, '\\\\')
     .replace(/`/g, '\\`')
@@ -32,20 +27,16 @@ function escapeForTemplateLiteral(str) {
 function looksLikeCSS(str) {
   const trimmed = str.trim();
   if (!trimmed || trimmed.length < 10) return false;
-  // 排除 JSON / JS 对象 / 数组
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) return false;
-  // 排除 HTML 模板
   if (/<\/?[a-zA-Z][^>]*>/.test(trimmed)) return false;
+  if (trimmed.includes('${')) return false; // 含插值的走保守分支
 
   const hasRuleBlock = /[^{}]+\{[^{}]*:[^{}]*\}/.test(trimmed);
   const hasAtRule = /@(media|keyframes|supports|import|charset|font-face|layer|container|page)\b/.test(trimmed);
   return hasRuleBlock || hasAtRule;
 }
 
-/**
- * 针对含 ${...} 插值的 CSS 模板静态片段：
- * 安全移除 /* ... *\/ 注释并合并换行，不删除 calc() 运算所需空格。
- */
+// 保守剥离 CSS 注释与换行，保留 calc() 等 token 间空格
 function stripCSSCommentsConservative(str) {
   let out = '';
   let i = 0;
@@ -81,9 +72,7 @@ function stripCSSCommentsConservative(str) {
     i++;
   }
 
-  // 换行及缩进压成单个空格，保留 token 间空格
-  out = out.replace(/[ \t]*\r?\n[ \t]*/g, ' ');
-  return out;
+  return out.replace(/[ \t]*\r?\n[ \t]*/g, ' ');
 }
 
 function walkAST(node, cb) {
@@ -131,9 +120,8 @@ function compressTemplatesInCode(body) {
     if (node.type !== 'TemplateLiteral') return;
 
     if (node.expressions.length === 0) {
-      // 纯静态模板字符串：clean-css 全面压缩 + 清空所有注释
       const quasi = node.quasis[0];
-      if (!quasi) return;
+      if (!quasi || typeof quasi.start !== 'number' || typeof quasi.end !== 'number') return;
       const raw = body.slice(quasi.start, quasi.end);
       const cooked = quasi.value && typeof quasi.value.cooked === 'string'
         ? quasi.value.cooked
@@ -142,18 +130,36 @@ function compressTemplatesInCode(body) {
       if (!looksLikeCSS(cooked)) return;
 
       const result = cleanCSS.minify(cooked);
-      if (result.errors && result.errors.length > 0) return;
-      if (cooked.trim().length > 0 && (!result.styles || result.styles.trim().length === 0)) return;
+      let minified = '';
 
-      const minified = (result.styles || '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (result && result.errors && result.errors.length > 0) {
+        // clean-css 报错时回退到保守清理
+        minified = stripCSSCommentsConservative(cooked);
+      } else if (result && typeof result.styles === 'string') {
+        minified = result.styles.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+        // 关键校验：clean-css 输出出现 undefined 时回退，避免污染 CSS
+        if (minified.includes('undefined')) {
+          console.warn(`⚠️ clean-css produced "undefined" in ${srcLabel}; fallback to conservative strip`);
+          minified = stripCSSCommentsConservative(cooked);
+        }
+      } else {
+        minified = stripCSSCommentsConservative(cooked);
+      }
+
+      // 空 CSS 直接保留空
+      if (cooked.trim().length > 0 && minified.trim().length === 0) {
+        minified = stripCSSCommentsConservative(cooked);
+      }
+
       const escaped = escapeForTemplateLiteral(minified);
       if (escaped !== raw) {
         replacements.push({ start: quasi.start, end: quasi.end, text: escaped });
         cssCount++;
       }
     } else {
-      // 含 ${...} 插值的模板：逐个静态 quasi 清理注释与换行
+      // 含 ${...} 插值：只做保守注释剥离，不交给 clean-css
       for (const quasi of node.quasis) {
+        if (!quasi || typeof quasi.start !== 'number' || typeof quasi.end !== 'number') continue;
         const raw = body.slice(quasi.start, quasi.end);
         if (!raw.includes('/*') && !raw.includes('\n')) continue;
 
@@ -173,7 +179,6 @@ function compressTemplatesInCode(body) {
     return { code: body, cssCount };
   }
 
-  // 从后往前替换，避免偏移错位
   replacements.sort((a, b) => b.start - a.start);
   let out = body;
   for (const r of replacements) {
@@ -182,16 +187,18 @@ function compressTemplatesInCode(body) {
   return { code: out, cssCount };
 }
 
+// 用于日志里的文件标识
+let srcLabel = '';
+
 async function processFile(srcPath, dstPath) {
+  srcLabel = srcPath;
   const code = fs.readFileSync(srcPath, 'utf8');
 
-  // 1) 分离 UserScript metadata（保留头部注释）
   const metaRe = /^(\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\s*)/;
   const match = code.match(metaRe);
   let meta = match ? match[1] : '';
   const body = match ? code.slice(meta.length) : code;
 
-  // 2) metadata 中 URL 指向 *.min.user.js
   const srcName = path.basename(srcPath);
   const dstName = path.basename(dstPath);
   meta = meta.replace(
@@ -199,16 +206,12 @@ async function processFile(srcPath, dstPath) {
     `/dist/${dstName}`
   );
 
-  // 3) 压缩模板字符串中的 CSS 并清掉 CSS 注释
   const { code: cssCleanedBody, cssCount } = compressTemplatesInCode(body);
 
-  // 4) Terser 压缩 JS + 清掉所有 JS 注释（comments: false）
   const result = await minify(cssCleanedBody, {
     compress: true,
     mangle: true,
-    format: {
-      comments: false,
-    },
+    format: { comments: false },
   });
 
   if (!result.code) {
@@ -216,7 +219,7 @@ async function processFile(srcPath, dstPath) {
   }
 
   fs.writeFileSync(dstPath, meta + result.code, 'utf8');
-  console.log(`✓ ${srcPath} -> ${dstPath}: CSS templates minified=${cssCount}, JS comments stripped`);
+  console.log(`✓ ${srcPath} -> ${dstPath}: CSS templates processed=${cssCount}, JS comments stripped`);
 }
 
 (async () => {
