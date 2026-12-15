@@ -10,7 +10,7 @@
 // @grant       GM_getValue
 // @grant       GM_notification
 // @grant       unsafeWindow
-// @version     0.3.1.0
+// @version     0.3.2.0
 // @author      Mirco
 // @description 各种各样的页面调整
 // @run-at      document-start
@@ -132,6 +132,7 @@ html.home-document-scroll .home_main.home-document-page .content.document-scroll
 .card_con_reply{
 	border-radius:10px;
 	padding:10px !important;
+	width:98% !important;
 }
 
 .van-popup:has(.reply_con){
@@ -145,19 +146,6 @@ html.home-document-scroll .home_main.home-document-page .content.document-scroll
 }
 
 #div2{height:80% !important;}
-
-.emoji_box{
-	width:unset !important;
-	grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-	grid-auto-rows: 130px !important;
-}
-
-.emoji_types{width:unset !important;}
-
-.emoji_item img{
-	width:100px !important;
-	height:100px !important;
-}
 
 /*--------发帖、编辑页--------*/
 
@@ -206,23 +194,23 @@ function custom_color() {
         GM_addStyle(`
 		
 /*----背景色----*/
-html,body,.content_l,.card_t .van-button,.card_con_reply,.reply_con_child,.reply_con_child,#div3>div,.van-popup,.emoji_types,.van-action-sheet__cancel,.fire_items div,.list_wrap button,.time-badge,.c_box,.mine_bl,.mine_br,.the_box button,.van-search__content,.card_m1 .tp{
+html,body,.content_l,.card_t .van-button,.card_con_reply,.reply_con_child,.reply_con_child,#div3>div,.van-popup,.emoji_types,.van-action-sheet__cancel,.fire_items div,.list_wrap button,.time-badge,.c_box,.mine_bl,.mine_br,.the_box button,.van-search__content,.card_m1 .tp,.pack-bar{
   background:${mod_setting.layout.bg_color} !important;
   background-color:${mod_setting.layout.bg_color} !important;
   color:${mod_setting.layout.text_color} !important;
 }
 
 /*----前景色----*/
-.li_c,.index_news,.conditions1,.content_r .btns,.content_r .theme,.van-list .card_item,.post_box,.content_m12_inner .card_item,.content_m12_inner .comment_head,.van-list__finished-text,.reply_con1,.hot_words,.message_pro,.list_wrap ul li,.list_1,.index_con:has(.strage_item),.van-dialog,.van-dialog button,.van-search,.searc_box,.sort_type_box,#div2>div,.com_item>div{
+.li_c,.index_news,.conditions1,.content_r .btns,.content_r .theme,.van-list .card_item,.post_box,.content_m12_inner .card_item,.content_m12_inner .comment_head,.van-list__finished-text,.reply_con1,.hot_words,.message_pro,.list_wrap ul li,.list_1,.index_con_inner .strage_item,.van-dialog,.van-dialog button,.van-search,.searc_box,.sort_type_box,#div2>div,.com_item>div,.emoji-panel,.collection-main{
   background-color:${mod_setting.layout.fore_color} !important;
   background:${mod_setting.layout.fore_color} !important;
 }
 
 /*----主要文字----*/
-.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input,.all-replies-header,.tp_t,.content_l li p{color:${mod_setting.layout.text_color} !important}
+.card_tit p,.theme_head p,.endless-rank-badge,.comment_head .ac,.reply-label,.list_1 .tab-list .active,.strage_item .item_mid_title,.head_l span,.van-button span,.van-search input,.all-replies-header,.tp_t,.content_l li p,.emoji-grid span,.strage_item h3,.strage_item p,.page-header h2,#top_list p{color:${mod_setting.layout.text_color} !important}
 		
 /*----解除背景----*/
-.home_main .head:after,.content:has(.head1),.commen_m_box .card_item{background:unset !important;background-color:unset !important;}
+.home_main .head:after,.content:has(.head1),.commen_m_box .card_item,.index_con:has(.strage_item){background:unset !important;background-color:unset !important;}
 
 /*----杂项----*/
 ::-webkit-scrollbar-thumb{background-color:${mod_setting.layout.text_color};}
