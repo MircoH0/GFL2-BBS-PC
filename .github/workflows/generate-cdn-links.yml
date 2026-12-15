@@ -23,18 +23,16 @@ jobs:
         run: |
           # 确保 dist 目录存在
           mkdir -p dist
-          
+
           for file in $(find . -name "*.user.js" -type f -not -path "./dist/*"); do
             filename=$(basename "$file")
             cdn_file="dist/$filename"
-            
-            # 生成 jsDelivr CDN 链接
+
             cdn_url="https://cdn.jsdelivr.net/gh/${{ github.repository }}@master/dist/$filename"
             update_url="https://cdn.jsdelivr.net/gh/${{ github.repository }}@master/dist/$filename"
-            
-            # 处理文件内容
+
             awk -v cdn_url="$cdn_url" -v update_url="$update_url" '
-            BEGIN { in_metadata = 0; metadata_end = 0; printed_urls = 0 }
+            BEGIN { in_metadata = 0; printed_urls = 0 }
             {
               if ($0 ~ /^\/\/ ==UserScript==/) {
                 in_metadata = 1
@@ -44,33 +42,36 @@ jobs:
                 printed_urls = 1
                 next
               }
-              if (in_metadata && $0 ~ /^\/\/ =+=UserScript=+=/) {
+              if (in_metadata && $0 ~ /^\/\/ ==\/UserScript==/) {
                 in_metadata = 0
-                metadata_end = 1
               }
               if (in_metadata && !printed_urls && ($0 ~ /^\/\/ @downloadURL/ || $0 ~ /^\/\/ @updateURL/)) {
-                next  # 跳过旧的 downloadURL 和 updateURL
+                next
               }
               print $0
             }' "$file" > "$cdn_file"
-            
-            # 提交新文件
-            git add "$cdn_file"
           done
-          
-          # 配置 Git
+
+      - name: Install terser and clean-css
+        run: npm install --global terser clean-css
+
+      - name: Minify JS and CSS into *.min.user.js
+        run: node .github/scripts/minify-userscripts.js
+
+      - name: Commit and push
+        run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          
-          # 提交更改
+
+          git add dist
           if git status --porcelain | grep .; then
-            git commit -m "Update CDN links"
+            git commit -m "Update CDN links (raw + minified)"
             git push
           fi
 
       - name: Purge jsDelivr CDN cache
         run: |
-          # 推送 dist 文件后，逐个刷新 jsDelivr 缓存
+          # dist 下同时有 foo.user.js 和 foo.min.user.js，find 会匹配两者
           find dist -type f -name "*.user.js" -print0 |
             while IFS= read -r -d '' file; do
               filename=$(basename "$file")
