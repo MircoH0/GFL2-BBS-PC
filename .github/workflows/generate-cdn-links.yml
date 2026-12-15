@@ -53,7 +53,7 @@ jobs:
           done
 
       - name: Install terser and clean-css
-        run: npm install terser clean-css
+        run: npm install terser clean-css acorn
 
       - name: Minify JS and CSS into *.min.user.js
         run: node .github/scripts/minify-userscripts.js
