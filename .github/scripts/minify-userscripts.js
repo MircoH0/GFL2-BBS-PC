@@ -1,27 +1,19 @@
 #!/usr/bin/env node
 const fs = require('fs');
 const path = require('path');
-const {
-  parse, compress, mangle, OutputStream,
-  AST_TemplateString, AST_TemplateSegment, TreeWalker
-} = require('terser');
+const { minify, AST_TemplateString, AST_TemplateSegment, TreeWalker } = require('terser');
+const { parse } = require('terser'); // 如果 terser 版本不暴露 parse，改用下面的 acorn 或注释掉
 const CleanCSS = require('clean-css');
 
-// level: 2 较激进（合并规则、重组选择器）；如需更保守可改 level: 1
 const cleanCSS = new CleanCSS({ level: 2 });
 
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * 判断一段模板字符串内容是否像 CSS。
- * 要求包含 CSS 规则块（selector { prop: value }）或 @ 规则，
- * 避免误伤 JSON、普通文本等。
- */
 function looksLikeCSS(str) {
   if (!str || str.length < 20) return false;
-  if (str.includes('${')) return false; // 含插值痕迹，跳过
+  if (str.includes('${')) return false;
   const hasRuleBlock = /[^{}]+\{[^{}]*:[^{}]*\}/.test(str);
   const hasAtRule = /@(media|keyframes|supports|import|charset|font-face|layer|container|page)\b/.test(str);
   return hasRuleBlock || hasAtRule;
@@ -30,59 +22,71 @@ function looksLikeCSS(str) {
 async function processFile(srcPath, dstPath) {
   const code = fs.readFileSync(srcPath, 'utf8');
 
-  // 1) 分离 UserScript metadata 块，避免 terser 删注释时丢失
   const metaRe = /^(\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\s*)/;
   const match = code.match(metaRe);
   let meta = match ? match[1] : '';
   const body = match ? code.slice(meta.length) : code;
 
-  // 2) 把 metadata 里的 @downloadURL/@updateURL 从 dist/foo.user.js 改为 dist/foo.min.user.js
-  const srcName = path.basename(srcPath); // foo.user.js
-  const dstName = path.basename(dstPath); // foo.min.user.js
+  const srcName = path.basename(srcPath);
+  const dstName = path.basename(dstPath);
   meta = meta.replace(
     new RegExp(`/dist/${escapeRegExp(srcName)}`, 'g'),
     `/dist/${dstName}`
   );
 
-  // 3) 解析 JS 主体为 AST
-  let ast;
-  try {
-    ast = await parse(body);
-  } catch (e) {
-    throw new Error(`Parse failed for ${srcPath}: ${e.message}`);
-  }
-
-  // 4) 遍历 AST，压缩模板字符串里的 CSS
+  // 1) 先用 terser 的 AST 遍历压缩模板字符串里的 CSS
+  //    注意：这里需要能解析 AST，terser 的 parse 不一定导出
+  //    如果 parse 不存在，直接跳过 CSS 压缩，用 terser.minify 压缩 JS
   let cssCount = 0;
-  const walker = new TreeWalker((node) => {
-    if (node instanceof AST_TemplateString) {
-      for (const seg of node.segments) {
-        if (seg instanceof AST_TemplateSegment && typeof seg.raw === 'string') {
-          if (looksLikeCSS(seg.raw)) {
-            const result = cleanCSS.minify(seg.raw);
-            if (result.errors.length === 0 && result.styles && result.styles !== seg.raw) {
-              // raw 用于代码生成，value 用于 compress 阶段的语义分析，两者同步更新
-              seg.raw = result.styles;
-              seg.value = result.styles;
-              cssCount++;
+  try {
+    const { parse } = require('terser');
+    if (typeof parse === 'function') {
+      const ast = await parse(body);
+      const walker = new TreeWalker((node) => {
+        if (node instanceof AST_TemplateString) {
+          for (const seg of node.segments) {
+            if (seg instanceof AST_TemplateSegment && typeof seg.raw === 'string') {
+              if (looksLikeCSS(seg.raw)) {
+                const result = cleanCSS.minify(seg.raw);
+                if (result.errors.length === 0 && result.styles && result.styles !== seg.raw) {
+                  seg.raw = result.styles;
+                  seg.value = result.styles;
+                  cssCount++;
+                }
+              }
             }
           }
         }
-      }
+      });
+      walker.walk(ast);
+      // 把 AST 转回代码，再交给 minify
+      const { OutputStream } = require('terser');
+      const stream = OutputStream({ comments: false });
+      ast.print(stream);
+      const cssMinifiedBody = stream.get();
+      // 用 cssMinifiedBody 替换 body 进行下一步 minify
+      var finalBody = cssMinifiedBody;
+    } else {
+      console.warn('terser.parse not available, skip CSS compression');
+      var finalBody = body;
     }
+  } catch (e) {
+    console.warn('AST CSS compression failed:', e.message);
+    var finalBody = body;
+  }
+
+  // 2) 用 terser.minify 压缩 JS
+  const result = await minify(finalBody, {
+    compress: {},
+    mangle: {},
+    format: { comments: false }
   });
-  walker.walk(ast);
 
-  // 5) JS 压缩 + 混淆（不会改动模板字符串内容）
-  ast = compress(ast, {});
-  ast = mangle(ast, {});
+  if (!result.code) {
+    throw new Error(`Minify returned empty code for ${srcPath}`);
+  }
 
-  // 6) 输出 min 版，写回 metadata
-  const stream = OutputStream({ comments: false });
-  ast.print(stream);
-  const minifiedBody = stream.get();
-
-  fs.writeFileSync(dstPath, meta + minifiedBody, 'utf8');
+  fs.writeFileSync(dstPath, meta + result.code, 'utf8');
   console.log(`✓ ${srcPath} -> ${dstPath}: compressed ${cssCount} CSS template(s)`);
 }
 
@@ -92,7 +96,6 @@ async function processFile(srcPath, dstPath) {
     console.error('dist directory not found');
     process.exit(1);
   }
-  // 只处理未 min 的源文件，避免把 *.min.user.js 当成输入
   const files = fs
     .readdirSync(distDir)
     .filter(f => f.endsWith('.user.js') && !f.endsWith('.min.user.js'));
